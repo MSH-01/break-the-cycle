@@ -145,9 +145,9 @@ function draw(ctx: CanvasRenderingContext2D, t: number, scale: number) {
     const [bx, by] = project(x - s, y + c)
     const e = (size / 100) * scale
     ctx.setTransform((ax - px) * e, (ay - py) * e, (bx - px) * e, (by - py) * e, (W / 2 + px) * scale, (H / 2 + py) * scale)
-    const crest = ripple ? wave(Math.hypot(x, y)) * Math.min(1, ripple / 30) : 0
-    ctx.globalAlpha = clamp((0.72 + 0.28 * crest) * Math.min(1, depth ** 1.6)) * (1 - 0.28 * Math.min(1, ripple / 30)) + 0.28 * Math.min(1, ripple / 30) * Math.max(0, crest)
-    if (!ripple && flat) ctx.globalAlpha = 1
+    // Ripples light their crests. This fades in with the ripple, so nothing dims suddenly as the sheet starts to lean.
+    const lit = lerp(1, 0.68 + 0.32 * wave(Math.hypot(x, y)), Math.min(1, ripple / 30))
+    ctx.globalAlpha = clamp(lit * Math.min(1, depth ** 1.3))
     paint()
   }
   ctx.fillStyle = '#fff'
