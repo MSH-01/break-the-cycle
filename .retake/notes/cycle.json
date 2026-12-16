@@ -1,0 +1,61 @@
+{
+  "scene": "cycle",
+  "notes": [
+    {
+      "id": "d1b69fae",
+      "layout": "desktop",
+      "beat": "inside out",
+      "offset": 1383,
+      "at": 2883,
+      "text": "sans serif spiral circular start from middle to  Less rigid, smoother, start from center and then type words to in spiral pattern, use kinetic kind of ASCII visual style. Play with. Start from center though, and then go to the outside smooth legible text which Dan plays with perspective. Like just random t. Add structure to the visuals, start simple, then make font smaller.",
+      "status": "resolved",
+      "thread": [],
+      "created": "2026-12-16T20:46:35.821Z",
+      "updated": "2026-12-16T20:57:04.985Z",
+      "resolvedBy": "agent",
+      "version": "Typed spiral in perspective"
+    },
+    {
+      "id": "bd26025f",
+      "layout": "desktop",
+      "beat": "grow",
+      "offset": 2283,
+      "at": 5383,
+      "text": "At this point in the animation it should feel like there's some depth in the Z index. It should feel like the text is further away the more center in the spiral it is. So almost like a tunnel of text.",
+      "status": "resolved",
+      "thread": [],
+      "created": "2026-12-16T20:59:35.327Z",
+      "updated": "2026-12-16T21:04:11.907Z",
+      "resolvedBy": "agent",
+      "version": "Tunnel of text"
+    },
+    {
+      "id": "2ab1dc62",
+      "layout": "desktop",
+      "beat": "grow",
+      "offset": 2733,
+      "at": 5833,
+      "text": "Make this iOS interface inspired as well. Use their visual identity.",
+      "status": "resolved",
+      "thread": [],
+      "created": "2026-12-16T21:01:47.455Z",
+      "updated": "2026-12-16T21:04:12.045Z",
+      "resolvedBy": "agent",
+      "version": "iOS type and colours"
+    },
+    {
+      "id": "ee32716e",
+      "layout": "desktop",
+      "beat": "grow",
+      "offset": 2733,
+      "at": 5833,
+      "text": "At the peak of the animation we should convey the feeling of visual and information overload. The text is too much to comprehend, it's breaking.",
+      "status": "resolved",
+      "thread": [],
+      "created": "2026-12-16T21:02:00.645Z",
+      "updated": "2026-12-16T21:04:12.215Z",
+      "resolvedBy": "agent",
+      "version": "Overload, hang, break"
+    }
+  ]
+}
