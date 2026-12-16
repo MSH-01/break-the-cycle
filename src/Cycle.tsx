@@ -8,7 +8,7 @@ const MEASURE = 340
 
 const BREAK = 5000
 const HOLD = 8200
-const RETURN = 8900
+const RETURN = 8800
 const LENGTH = 13200
 
 // Ring k holds its phrase k times, so every ring has the same spacing and looks the same after 1/k of a turn.
@@ -19,17 +19,17 @@ const LINES = [['break', 'the', 'cycle'], ['or', 'it’s', 'bound', 'to', 'repea
 
 // The eight words that stay behind when the pattern breaks: ring, index on the ring, line, place in it, and when they hop.
 const HEROES = [
-  { k: 2, i: 0, line: 0, at: 0, on: 5500, off: 9900 },
-  { k: 2, i: 1, line: 0, at: 1, on: 5800, off: 10120 },
-  { k: 2, i: 2, line: 0, at: 2, on: 5650, off: 9780 },
-  { k: 1, i: 0, line: 1, at: 0, on: 6350, off: 10240 },
-  { k: 1, i: 1, line: 1, at: 1, on: 6600, off: 10360 },
-  { k: 3, i: 0, line: 1, at: 2, on: 6850, off: 9660 },
-  { k: 3, i: 4, line: 1, at: 3, on: 7100, off: 9540 },
-  { k: 3, i: 8, line: 1, at: 4, on: 6980, off: 9420 },
+  { k: 2, i: 0, line: 0, at: 0, on: 5500, off: 9640 },
+  { k: 2, i: 1, line: 0, at: 1, on: 5800, off: 9760 },
+  { k: 2, i: 2, line: 0, at: 2, on: 5650, off: 9580 },
+  { k: 1, i: 0, line: 1, at: 0, on: 6300, off: 9900 },
+  { k: 1, i: 1, line: 1, at: 1, on: 6450, off: 9820 },
+  { k: 3, i: 7, line: 1, at: 3, on: 6620, off: 9520 },
+  { k: 3, i: 0, line: 1, at: 2, on: 6780, off: 9460 },
+  { k: 3, i: 8, line: 1, at: 4, on: 6940, off: 9400 },
 ]
 // Where the first word of each inner ring sits while the sentence is up, so no two words cross on the way.
-const REST: Record<number, number> = { 1: 180, 2: -150, 3: 180 }
+const REST: Record<number, number> = { 1: 180, 2: -150, 3: 150 }
 
 const smoothArea = (t: number, at: number, w: number) => {
   const p = Math.min(1, Math.max(0, (t - at) / w))
@@ -46,7 +46,7 @@ const spin = (t: number, k: number) => {
 // The spiral turns inside out, one ring after another.
 const tilt = (t: number, k: number) => track(t, [[0, TILT], turn(1500 + k * 80, -TILT, 2100), [HOLD, TILT]])
 const radius = (t: number, k: number) => {
-  const keys: Key[] = [[0, 0], burst(BREAK + (RINGS - k) * 10, 780), swing(RETURN + (RINGS - k) * 70, 0, 2400)]
+  const keys: Key[] = [[0, 0], burst(BREAK + (RINGS - k) * 10, 780), swing(RETURN + k * 30, 0, 2500)]
   return k * GAP + track(t, keys)
 }
 
@@ -87,15 +87,17 @@ export default function Cycle() {
             if (x < -70 || x > W + 70 || y < -70 || y > H + 70) return null
             return <Word key={`${k}-${i}`} x={x} y={y} r={angle + 90 + lean} size={SIZE} color="#fff">{word}</Word>
           }
-          // 0 on the ring, 1 in the sentence. Turn, then row, then along the row; the other way round going home.
+          // 0 on the ring, 1 in the sentence. Each word turns, then moves one axis at a time.
+          // Ring 3 waits below the lines, so its words slide along first and come up into their gap.
+          const below = hero.k === 3
           const join = (lagOn: number, lagOff: number) => track(t, [[0, 0], hop(hero.on + lagOn, 1, 600), hop(hero.off + lagOff, 0, 700)])
           const home = angle + 90 + lean
           const upright = Math.round((spin(t < HOLD ? hero.on + 300 : hero.off + 550, k) + a + 90) / 360) * 360
           return (
             <Word
               key={`${k}-${i}`}
-              x={lerp(W / 2 + Math.cos(rad) * k * GAP, lines[hero.line][hero.at], join(300, 0))}
-              y={lerp(H / 2 + Math.sin(rad) * k * GAP, H / 2 + (hero.line ? 24 : -24), join(130, 130))}
+              x={lerp(W / 2 + Math.cos(rad) * k * GAP, lines[hero.line][hero.at], below ? join(130, 250) : join(300, 0))}
+              y={lerp(H / 2 + Math.sin(rad) * k * GAP, H / 2 + (hero.line ? 24 : -24), below ? join(300, 0) : join(130, 130))}
               r={lerp(home, upright, join(0, 250))}
               size={SIZE}
               color={flash(t, [[hero.on + 100, FLASH.yellow], [hero.off + 150, FLASH.orange]], '#fff')}
