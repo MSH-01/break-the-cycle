@@ -1,113 +1,192 @@
-import { bezier, FLASH, burst, flash, H, hop, justify, lerp, Stage, swing, track, turn, useTime, useWidths, W, Word, type Key } from './kit'
+import { useState } from 'react'
+import '@fontsource-variable/geist-mono'
+import { bezier, FLASH, H, lerp, Stage, swing, track, turn, useTime, W, type Key } from './kit'
 
-const SIZE = 30
-const GAP = 46 // distance between rings
-const RINGS = 16 // enough to cover the corners
-const TILT = 15 // degrees off the tangent: this is what makes true circles look like a spiral
-const MEASURE = 340
+const PHRASE = 'break the cycle or it’s bound to repeat '
+const ONE = PHRASE.length
+const COUNT = ONE * 112
+const FONT = "'Geist Mono Variable', monospace"
+// The spiral, in ems: every letter has the same cell, and every turn is the same distance from the last.
+const ADVANCE = 0.6
+const PITCH = 1.22
+const START = 1.25
 
-const BREAK = 5000
-const HOLD = 8200
-const RETURN = 8800
-const LENGTH = 13200
+const TYPED = 3100 // the sentence is written once, large
+const FULL = 6700 // the spiral fills the frame
+const SHRINK = 10700
+const UNROLL = 12900
+const REWIND = 16100
+const LENGTH = 17300
 
-// Ring k holds its phrase k times, so every ring has the same spacing and looks the same after 1/k of a turn.
-const PHRASES = [['or', 'it’s'], ['break', 'the', 'cycle'], ['bound', 'to', 'repeat']]
-const phraseOf = (k: number) => (k === 1 ? 0 : k % 2 === 0 ? 1 : 2)
-const ALL = PHRASES.flat()
-const LINES = [['break', 'the', 'cycle'], ['or', 'it’s', 'bound', 'to', 'repeat']]
+const TAU = Math.PI * 2
+const clamp = (p: number) => Math.min(1, Math.max(0, p))
+const smooth = (p: number) => clamp(p) ** 2 * (3 - 2 * clamp(p))
 
-// The eight words that stay behind when the pattern breaks: ring, index on the ring, line, place in it, and when they hop.
-const HEROES = [
-  { k: 2, i: 0, line: 0, at: 0, on: 5500, off: 9640 },
-  { k: 2, i: 1, line: 0, at: 1, on: 5800, off: 9760 },
-  { k: 2, i: 2, line: 0, at: 2, on: 5650, off: 9580 },
-  { k: 1, i: 0, line: 1, at: 0, on: 6300, off: 9900 },
-  { k: 1, i: 1, line: 1, at: 1, on: 6450, off: 9820 },
-  { k: 3, i: 7, line: 1, at: 3, on: 6620, off: 9520 },
-  { k: 3, i: 0, line: 1, at: 2, on: 6780, off: 9460 },
-  { k: 3, i: 8, line: 1, at: 4, on: 6940, off: 9400 },
-]
-// Where the first word of each inner ring sits while the sentence is up, so no two words cross on the way.
-const REST: Record<number, number> = { 1: 180, 2: -150, 3: 150 }
-
-const smoothArea = (t: number, at: number, w: number) => {
-  const p = Math.min(1, Math.max(0, (t - at) / w))
-  return w * (p ** 3 - p ** 4 / 2) + Math.max(0, t - at - w)
-}
-// Steady drift that stops while the pattern is away, and has the same speed at both ends of the loop.
-const drift = (t: number) => t - smoothArea(t, BREAK, 900) + smoothArea(t, RETURN, 1500)
-// How many repeats a ring has moved. A whole number by the end, so the last frame is the first.
-const moved = (t: number, k: number) => drift(t) / drift(LENGTH) + track(t, [[0, 0], turn(900 + k * 70, 1, 2700)])
-const spin = (t: number, k: number) => {
-  const step = (k % 2 ? -1 : 1) * (360 / k)
-  return (REST[k] ?? k * 23) + step * (moved(t, k) - moved(HOLD, k))
-}
-// The spiral turns inside out, one ring after another.
-const tilt = (t: number, k: number) => track(t, [[0, TILT], turn(1500 + k * 80, -TILT, 2100), [HOLD, TILT]])
-// Ring 2's spare half has to cross the words waiting on ring 3, so it crosses while it is moving fast.
-const CROSS = bezier(0.65, 0, 0.35, 1)
-const radius = (t: number, k: number) => {
-  if (k === 2) return k * GAP + track(t, [[0, 0], [BREAK + 300, 780, 1000, CROSS], [RETURN + 300, 0, 1500, CROSS]])
-  const keys: Key[] = [[0, 0], burst(BREAK + (RINGS - k) * 10, 780), swing(RETURN + k * 30, 0, 2500)]
-  return k * GAP + track(t, keys)
+/** Every letter's angle around the centre, distance from it, and heading, stepped along the spiral at equal spacing. */
+const SPIRAL = (() => {
+  const points: { theta: number; r: number; heading: number }[] = []
+  const slope = PITCH / TAU
+  let theta = 0
+  for (let i = 0; i <= COUNT + 1; i++) {
+    const r = START + slope * theta
+    points.push({ theta, r, heading: theta + Math.atan2(slope, r) })
+    for (let k = 0; k < 4; k++) theta += ADVANCE / 4 / Math.hypot(START + slope * theta, slope)
+  }
+  return points
+})()
+const headingAt = (s: number) => {
+  const i = Math.min(COUNT, Math.floor(s))
+  return lerp(SPIRAL[i].heading, SPIRAL[i + 1].heading, s - i)
 }
 
-/** Angles of the words on ring k, with equal gaps, from its first word. */
-function angles(k: number, width: (word: string) => number) {
-  const words = PHRASES[phraseOf(k)]
-  const gap = (2 * Math.PI * GAP - words.reduce((sum, word) => sum + width(word), 0)) / words.length
-  let arc = 0
-  const inPhrase = words.map((word, i) => {
-    if (i) arc += width(words[i - 1]) / 2 + gap + width(word) / 2
-    return (arc / (2 * Math.PI * GAP)) * 360
-  })
-  return Array.from({ length: k * words.length }, (_, i) => ({
-    word: words[i % words.length],
-    a: (inPhrase[i % words.length] + Math.floor(i / words.length) * 360) / k,
-  }))
+// How much is written. Growth multiplies rather than adds, so the edge moves outwards at a steady pace.
+const GROWTH = Math.log(COUNT / ONE)
+const written = (t: number) => {
+  if (t < TYPED) return ONE * clamp((t - 200) / (TYPED - 200))
+  if (t < FULL) {
+    const p = (t - TYPED) / (FULL - TYPED)
+    return ONE * Math.exp(GROWTH * (0.25 * p + 0.75 * smooth(p)))
+  }
+  if (t < REWIND) return ONE * Math.exp(GROWTH * (1 - smooth((t - SHRINK) / (UNROLL + 150 - SHRINK))))
+  return ONE * (1 - smooth((t - REWIND) / 950))
+}
+
+const SIZE: Key[] = [[0, Math.log(86)], swing(TYPED - 300, Math.log(22), FULL - TYPED + 500), swing(SHRINK - 100, Math.log(46), UNROLL - SHRINK + 200), swing(REWIND, Math.log(86), 1000)]
+const EASE = bezier(0.65, 0, 0.35, 1)
+const COIL: Key[] = [[0, 1], [UNROLL, 0, 1500, EASE], [REWIND, 1, 1000, EASE]]
+
+// While typing, the spiral turns so the newest letter is always upright at the top. After that it coasts,
+// and has made whole turns by the time it unrolls.
+const SLOWING = 800
+const COAST = UNROLL - TYPED
+const V0 = (headingAt(ONE) - headingAt(ONE - 1)) / ((TYPED - 200) / ONE)
+const settle = SLOWING * (1 - Math.exp(-COAST / SLOWING))
+const CRUISE = (TAU - V0 * settle) / (COAST - 500 - settle)
+const turned = (t: number) => {
+  if (t < TYPED || t >= UNROLL) return headingAt(Math.min(ONE, written(t)))
+  const d = t - TYPED
+  const p = clamp((d - COAST + 1000) / 1000)
+  return headingAt(ONE) + (V0 - CRUISE) * SLOWING * (1 - Math.exp(-d / SLOWING)) + CRUISE * (d - 1000 * (p ** 3 - p ** 4 / 2))
+}
+
+// The camera: how far the sheet leans back, how far it swings round, how deep its middle sinks, how high it ripples.
+const PITCHED: Key[] = [[0, 0], turn(5900, 1.02, 2100), turn(8000, -0.5, 2200), turn(10000, 0, 2100)]
+const YAWED: Key[] = [[0, 0], turn(6100, -0.3, 2000), turn(8100, 0.62, 2200), turn(10000, 0, 2000)]
+const SUNK: Key[] = [[0, 0], turn(6000, 170, 2100), turn(8000, 620, 2100), turn(9900, 0, 2200)]
+const RIPPLE: Key[] = [[0, 0], turn(6000, 34, 1900), turn(8300, 16, 1900), turn(9900, 0, 1900)]
+const EYE = 950
+
+const DUST = '.:-=+*#%@'
+const noise = (a: number, b: number) => {
+  const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+  return n - Math.floor(n)
+}
+
+function draw(ctx: CanvasRenderingContext2D, t: number, scale: number) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, W * scale, H * scale)
+  const size = Math.exp(track(t, SIZE))
+  const coil = track(t, COIL)
+  const n = written(t)
+  const rho = turned(t)
+  const pitch = track(t, PITCHED), yaw = track(t, YAWED), sunk = track(t, SUNK), ripple = track(t, RIPPLE)
+  const [cp, sp, cy, sy] = [Math.cos(pitch), Math.sin(pitch), Math.cos(yaw), Math.sin(yaw)]
+  const wave = (r: number) => Math.sin(r / 48 - t / 260)
+  const flat = !pitch && !yaw && !sunk && !ripple
+  const project = (x: number, y: number): [number, number, number] => {
+    if (flat) return [x, y, 1]
+    const r = Math.hypot(x, y)
+    const z = sunk * Math.exp(-r / 210) - ripple * wave(r)
+    const x1 = x * cy + z * sy, z1 = z * cy - x * sy
+    const y2 = y * cp + z1 * sp, z2 = z1 * cp - y * sp
+    const k = EYE / Math.max(120, EYE + z2)
+    return [x1 * k, y2 * k, k]
+  }
+
+  // Uncoiling straightens the heading of every letter; positions follow from walking along them.
+  let walked: { x: number; y: number; h: number }[] | null = null
+  const last = Math.min(COUNT, Math.ceil(n))
+  if (coil < 1) {
+    walked = []
+    const a = -Math.PI / 2 - rho
+    let x = Math.cos(a) * START * coil, y = Math.sin(a) * START * coil
+    for (let i = 0; i <= Math.max(ONE, last) + 1; i++) {
+      walked.push({ x, y, h: coil * (SPIRAL[i].heading - rho) })
+      for (let k = 0; k < 6; k++) {
+        const h = coil * (headingAt(i + (k + 0.5) / 6) - rho)
+        x += (Math.cos(h) * ADVANCE) / 6
+        y += (Math.sin(h) * ADVANCE) / 6
+      }
+    }
+    const middle = walked[(ONE - 2) / 2]
+    const [mx, my] = [middle.x * (1 - coil), middle.y * (1 - coil)]
+    walked.forEach((p) => { p.x -= mx; p.y -= my })
+  }
+  const place = (i: number) => {
+    if (walked) return walked[i]
+    const { theta, r, heading } = SPIRAL[i]
+    const a = theta - Math.PI / 2 - rho
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r, h: heading - rho }
+  }
+
+  ctx.font = `500 100px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  // Letters arrive at the edge as marks and resolve into words.
+  const band = n <= ONE ? 2.5 : 2.5 + (n - ONE) * 0.09
+  const beat = Math.floor(t / 70)
+  const stamp = (i: number, paint: () => void) => {
+    const p = place(i)
+    const x = p.x * size, y = p.y * size
+    const [px, py, depth] = project(x, y)
+    if (Math.abs(px) > W / 2 + 60 || Math.abs(py) > H / 2 + 60) return
+    const [c, s] = [Math.cos(p.h), Math.sin(p.h)]
+    const [ax, ay] = project(x + c, y + s)
+    const [bx, by] = project(x - s, y + c)
+    const e = (size / 100) * scale
+    ctx.setTransform((ax - px) * e, (ay - py) * e, (bx - px) * e, (by - py) * e, (W / 2 + px) * scale, (H / 2 + py) * scale)
+    const crest = ripple ? wave(Math.hypot(x, y)) * Math.min(1, ripple / 30) : 0
+    ctx.globalAlpha = clamp((0.72 + 0.28 * crest) * Math.min(1, depth ** 1.6)) * (1 - 0.28 * Math.min(1, ripple / 30)) + 0.28 * Math.min(1, ripple / 30) * Math.max(0, crest)
+    if (!ripple && flat) ctx.globalAlpha = 1
+    paint()
+  }
+  ctx.fillStyle = '#fff'
+  for (let i = 0; i < last && i < n; i++) {
+    const letter = PHRASE[i % ONE]
+    const age = (n - i) / band
+    const raw = age < 1 && t > 200 && !(t >= UNROLL + 150)
+    if (letter === ' ' && !raw) continue
+    const glyph = raw && noise(i, 1) > age * 0.8 ? DUST[Math.floor(clamp(age + noise(i, beat) * 0.5) * (DUST.length - 1))] : letter
+    if (glyph === ' ') continue
+    stamp(i, () => ctx.fillText(glyph, 0, 35))
+  }
+  // The cursor it all comes out of, and goes back into.
+  const at = Math.min(COUNT, n >= ONE && t > UNROLL + 150 ? ONE - 1 : Math.floor(n))
+  const resting = t > UNROLL + 1700 && t < REWIND
+  if (!resting || Math.floor((t - UNROLL - 1700) / 400) % 2) {
+    ctx.fillStyle = FLASH.yellow
+    stamp(at, () => ctx.fillRect(-27, -45, 54, 92))
+  }
+  ctx.globalAlpha = 1
 }
 
 export default function Cycle() {
-  const t = useTime(LENGTH, [[0, 'hypnosis'], [1500, 'inside out'], [BREAK, 'break'], [6350, 'or'], [7700, 'hold'], [RETURN, 'repeat'], [11900, 'loop']])
-  const widths = useWidths(ALL, SIZE)
-  const width = (word: string) => widths[ALL.indexOf(word)]
-  const lines = LINES.map((line) => justify(line.map(width), MEASURE))
-
+  const t = useTime(LENGTH, [[0, 'type'], [TYPED, 'grow'], [5900, 'lean'], [8000, 'vortex'], [SHRINK, 'shrink'], [UNROLL, 'unroll'], [UNROLL + 1500, 'line'], [REWIND, 'rewind']])
+  const [ready, setReady] = useState(false)
+  const scale = Math.max(2, window.devicePixelRatio || 1)
   return (
     <Stage ground="#000">
-      {Array.from({ length: RINGS }, (_, n) => n + 1).map((k) => {
-        const base = spin(t, k)
-        const r = radius(t, k)
-        const lean = tilt(t, k)
-        return angles(k, width).map(({ word, a }, i) => {
-          const hero = HEROES.find((h) => h.k === k && h.i === i)
-          const angle = base + a
-          const rad = (angle * Math.PI) / 180
-          if (!hero) {
-            const x = W / 2 + Math.cos(rad) * r
-            const y = H / 2 + Math.sin(rad) * r
-            if (x < -70 || x > W + 70 || y < -70 || y > H + 70) return null
-            return <Word key={`${k}-${i}`} x={x} y={y} r={angle + 90 + lean} size={SIZE} color="#fff">{word}</Word>
-          }
-          // 0 on the ring, 1 in the sentence. Each word turns, then moves one axis at a time.
-          // Ring 3 and the ends of the first line slide along before they change row, which keeps them clear of the others.
-          const slideFirst = hero.k === 3 || (hero.k === 2 && hero.at !== 1)
-          const join = (lagOn: number, lagOff: number) => track(t, [[0, 0], hop(hero.on + lagOn, 1, 600), hop(hero.off + lagOff, 0, 700)])
-          const home = angle + 90 + lean
-          const upright = Math.round((spin(t < HOLD ? hero.on + 300 : hero.off + 550, k) + a + 90) / 360) * 360
-          return (
-            <Word
-              key={`${k}-${i}`}
-              x={lerp(W / 2 + Math.cos(rad) * k * GAP, lines[hero.line][hero.at], slideFirst ? join(130, 250) : join(300, 0))}
-              y={lerp(H / 2 + Math.sin(rad) * k * GAP, H / 2 + (hero.line ? 24 : -24), slideFirst ? join(300, 0) : join(130, 130))}
-              r={lerp(home, upright, join(0, 250))}
-              size={SIZE}
-              color={flash(t, [[hero.on + 100, FLASH.yellow], [hero.off + 150, FLASH.orange]], '#fff')}
-            >{word}</Word>
-          )
-        })
-      })}
+      <canvas
+        width={W * scale}
+        height={H * scale}
+        style={{ position: 'absolute', inset: 0, width: W, height: H }}
+        aria-label="break the cycle or it’s bound to repeat"
+        ref={(canvas) => {
+          if (!canvas) return
+          if (!ready) document.fonts.load(`500 100px ${FONT}`).then(() => setReady(true))
+          draw(canvas.getContext('2d')!, t, scale)
+        }}
+      />
     </Stage>
   )
 }
