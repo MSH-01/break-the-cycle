@@ -25,6 +25,7 @@ const noise = (a: number, b: number) => {
 }
 const POP = bezier(0.2, 1.3, 0.4, 1)
 const SOFT = bezier(0.3, 0, 0.1, 1)
+const SOFT_OUT = bezier(0.35, 0.1, 0.5, 1)
 const FLY = bezier(0.5, 0, 0.1, 1)
 const during = (t: number, at: number, duration: number) => clamp((t - at) / duration)
 
@@ -106,7 +107,7 @@ function tunnel(ctx: CanvasRenderingContext2D, scale: number, { zoom, spin, head
 // ---- The conversation, large and straight.
 const TYPE = 64
 const TALL = 112
-const EDGE = 400
+const EDGE = 430
 const wide = (which: number) => MESSAGES[which].length * TYPE
 function bubble(ctx: CanvasRenderingContext2D, side: 1 | -1, y: number, width: number, pop: number, color: string, inside: () => void) {
   if (pop <= 0) return
@@ -180,8 +181,8 @@ function draw(ctx: CanvasRenderingContext2D, t: number, scale: number) {
     tunnel(ctx, scale, { zoom: travel + blast, spin, head: t > 5600 ? 900 : spread(RECEDE + 300, 2500), hole, colors: [BLUE, GREY] })
     // Too much: more of the same, over the top and turning the other way, each cancelling what is under it.
     ctx.globalCompositeOperation = 'difference'
-    if (t > 5900) tunnel(ctx, scale, { zoom: travel * 1.5 + 2 + blast * 1.15, spin: -spin * 1.4 + 1, head: spread(5900, 1300), hole: hole * 2, colors: [BLUE, GREY] })
-    if (t > 7000) tunnel(ctx, scale, { zoom: travel * 2.1 + 5 + blast * 1.3, spin: spin * 2 + 2.5, head: spread(7000, 900), hole: hole * 3.5, colors: [RED, RED] })
+    if (t > 5900) tunnel(ctx, scale, { zoom: travel * 1.5 + 2 + blast * 1.15, spin: -spin * 1.4 + 1, head: spread(5900, 1300), hole: hole * 3, colors: [BLUE, GREY] })
+    if (t > 7000) tunnel(ctx, scale, { zoom: travel * 2.1 + 5 + blast * 1.3, spin: spin * 2 + 2.5, head: spread(7000, 900), hole: hole * 5, colors: [RED, RED] })
     ctx.globalCompositeOperation = 'source-over'
   }
   conversation(ctx, t, scale, Math.exp(track(t, DEPTH)))
@@ -198,13 +199,12 @@ function draw(ctx: CanvasRenderingContext2D, t: number, scale: number) {
     }
   }
 }
-const SOFT_OUT = bezier(0.35, 0.1, 0.5, 1)
 
 export default function Cycle() {
   const now = useTime(LENGTH + HANG, [[0, 'sent'], [DOTS, 'typing'], [ANSWER, 'reply'], [RECEDE, 'tunnel'], [RUSH, 'overload'], [BREAK, 'hang'], [BREAK + HANG, 'break'], [GONE + HANG, 'hold'], [UNSEND + HANG, 'unsend']])
   // Everything runs on a clock that stops during the hang.
   const t = now < BREAK ? now : Math.max(BREAK - 1, now - HANG)
-  const scale = Math.min(3, window.devicePixelRatio || 1)
+  const scale = Math.min(2, window.devicePixelRatio || 1)
   return (
     <Stage ground="#000">
       <canvas
@@ -212,7 +212,13 @@ export default function Cycle() {
         height={H * scale}
         style={{ position: 'absolute', inset: 0, width: W, height: H }}
         aria-label="break the cycle or it’s bound to repeat"
-        ref={(canvas) => { if (canvas) draw(canvas.getContext('2d')!, t, scale) }}
+        ref={(canvas) => {
+          // Nothing to redraw while the picture hangs.
+          const frame = `${t} ${scale}`
+          if (!canvas || canvas.dataset.frame === frame) return
+          canvas.dataset.frame = frame
+          draw(canvas.getContext('2d')!, t, scale)
+        }}
       />
     </Stage>
   )
