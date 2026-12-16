@@ -1,0 +1,5 @@
+{
+  "scenes": {
+    "cycle": { "title": "Break the cycle", "entry": "src/Cycle.tsx", "widths": { "desktop": 1280 } }
+  }
+}
