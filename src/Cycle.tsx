@@ -1,4 +1,4 @@
-import { FLASH, burst, flash, H, hop, justify, lerp, Stage, swing, track, turn, useTime, useWidths, W, Word, type Key } from './kit'
+import { bezier, FLASH, burst, flash, H, hop, justify, lerp, Stage, swing, track, turn, useTime, useWidths, W, Word, type Key } from './kit'
 
 const SIZE = 30
 const GAP = 46 // distance between rings
@@ -45,7 +45,10 @@ const spin = (t: number, k: number) => {
 }
 // The spiral turns inside out, one ring after another.
 const tilt = (t: number, k: number) => track(t, [[0, TILT], turn(1500 + k * 80, -TILT, 2100), [HOLD, TILT]])
+// Ring 2's spare half has to cross the words waiting on ring 3, so it crosses while it is moving fast.
+const CROSS = bezier(0.65, 0, 0.35, 1)
 const radius = (t: number, k: number) => {
+  if (k === 2) return k * GAP + track(t, [[0, 0], [BREAK + 300, 780, 1000, CROSS], [RETURN + 300, 0, 1500, CROSS]])
   const keys: Key[] = [[0, 0], burst(BREAK + (RINGS - k) * 10, 780), swing(RETURN + k * 30, 0, 2500)]
   return k * GAP + track(t, keys)
 }
@@ -88,16 +91,16 @@ export default function Cycle() {
             return <Word key={`${k}-${i}`} x={x} y={y} r={angle + 90 + lean} size={SIZE} color="#fff">{word}</Word>
           }
           // 0 on the ring, 1 in the sentence. Each word turns, then moves one axis at a time.
-          // Ring 3 waits below the lines, so its words slide along first and come up into their gap.
-          const below = hero.k === 3
+          // Ring 3 and the ends of the first line slide along before they change row, which keeps them clear of the others.
+          const slideFirst = hero.k === 3 || (hero.k === 2 && hero.at !== 1)
           const join = (lagOn: number, lagOff: number) => track(t, [[0, 0], hop(hero.on + lagOn, 1, 600), hop(hero.off + lagOff, 0, 700)])
           const home = angle + 90 + lean
           const upright = Math.round((spin(t < HOLD ? hero.on + 300 : hero.off + 550, k) + a + 90) / 360) * 360
           return (
             <Word
               key={`${k}-${i}`}
-              x={lerp(W / 2 + Math.cos(rad) * k * GAP, lines[hero.line][hero.at], below ? join(130, 250) : join(300, 0))}
-              y={lerp(H / 2 + Math.sin(rad) * k * GAP, H / 2 + (hero.line ? 24 : -24), below ? join(300, 0) : join(130, 130))}
+              x={lerp(W / 2 + Math.cos(rad) * k * GAP, lines[hero.line][hero.at], slideFirst ? join(130, 250) : join(300, 0))}
+              y={lerp(H / 2 + Math.sin(rad) * k * GAP, H / 2 + (hero.line ? 24 : -24), slideFirst ? join(300, 0) : join(130, 130))}
               r={lerp(home, upright, join(0, 250))}
               size={SIZE}
               color={flash(t, [[hero.on + 100, FLASH.yellow], [hero.off + 150, FLASH.orange]], '#fff')}
