@@ -1,17 +1,11 @@
 {
-  "name": "my-animation",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "break-the-cycle",
+  "private": true,
+  "description": "“break the cycle or it’s bound to repeat”: a looping type animation made in Retake",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "studio": "retake"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
-    "@fontsource-variable/geist-mono": "^5.3.1"
+    "@fontsource-variable/geist": "^5.3.1"
   }
 }
